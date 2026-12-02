@@ -7,7 +7,7 @@ import { FournisseurApp, useApp } from '../lib/contexte';
 import { Connexion } from '../ecrans/Connexion';
 import { MotDePasse } from '../ecrans/MotDePasse';
 import { Cadre } from './Cadre';
-import { Patienter } from './ui';
+import { EcranChargement } from './ui';
 import { ConfirmationDoublons } from '../lib/doublons';
 import { Confirmation } from '../lib/confirmation';
 
@@ -36,7 +36,7 @@ export function Application({ children }: { children: ReactNode }) {
 // Sans session : l'écran de connexion, quelle que soit l'adresse ; mot de passe à changer d'abord si demandé.
 function Portail({ children }: { children: ReactNode }) {
   const { utilisateur, chargement, injoignable } = useApp();
-  if (chargement) return <Patienter texte="Ouverture de la session…" />;
+  if (chargement) return <EcranChargement texte="Ouverture de la session…" />;
   if (injoignable) return <ServeurInjoignable />;
   if (!utilisateur) return <Connexion />;
   if (utilisateur.doitChangerMotDePasse) return <MotDePasse obligatoire />;

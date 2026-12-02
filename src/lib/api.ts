@@ -5,6 +5,11 @@ export const API_URL = process.env.CETIC_API_URL ?? 'http://localhost:4000/api';
 
 const CLE_JETON = 'cetic-jeton';
 const CLE_ANNEE = 'cetic-annee';
+// Profil de l'utilisateur connecté, gardé avec la session : le site s'ouvre tout de suite, sans attendre le serveur.
+const CLE_PROFIL = 'cetic-profil';
+
+// Une lecture sans réponse après ce délai est abandonnée (puis réessayée par l'appelant) au lieu d'attendre indéfiniment.
+const DELAI_LECTURE = 15_000;
 
 function lireStockage(cle: string): string | null {
   try {
@@ -43,6 +48,30 @@ export const session = {
     try {
       if (j && !persistant) sessionStorage.setItem(CLE_JETON, j);
       else sessionStorage.removeItem(CLE_JETON);
+    } catch {
+      // stockage de session indisponible
+    }
+    // Fin de session : le profil gardé part avec le jeton.
+    if (!j) session.definirProfil(null);
+  },
+  /** Profil gardé avec la session (JSON), ou null. */
+  profil<T>(): T | null {
+    const brut = lireStockage(CLE_PROFIL) ?? lireSession(CLE_PROFIL);
+    if (!brut || !jeton) return null;
+    try {
+      return JSON.parse(brut) as T;
+    } catch {
+      return null;
+    }
+  },
+  /** Garde le profil au même endroit que le jeton (localStorage si « rester connecté », sinon sessionStorage). */
+  definirProfil(p: unknown) {
+    const persistant = lireStockage(CLE_JETON) !== null;
+    const brut = p === null || p === undefined ? null : JSON.stringify(p);
+    ecrireStockage(CLE_PROFIL, persistant ? brut : null);
+    try {
+      if (brut && !persistant) sessionStorage.setItem(CLE_PROFIL, brut);
+      else sessionStorage.removeItem(CLE_PROFIL);
     } catch {
       // stockage de session indisponible
     }
@@ -110,9 +139,15 @@ export async function api<T = unknown>(
   options: { methode?: string; corps?: unknown; annee?: boolean; entetes?: Record<string, string> } = {},
 ): Promise<T> {
   let r: Response;
+  // Seules les lectures ont un délai : une écriture coupée côté navigateur pourrait être enregistrée quand même par
+  // le serveur, puis renvoyée en double par l'utilisateur.
+  const methode = options.methode ?? 'GET';
+  const arret = methode === 'GET' ? new AbortController() : null;
+  const minuterie = arret ? setTimeout(() => arret.abort(), DELAI_LECTURE) : null;
   try {
     r = await fetch(url(chemin, options.annee !== false), {
-      method: options.methode ?? 'GET',
+      method: methode,
+      signal: arret?.signal,
       headers: {
         ...(options.corps !== undefined && !(options.corps instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
@@ -126,7 +161,14 @@ export async function api<T = unknown>(
             : JSON.stringify(options.corps),
     });
   } catch {
-    throw new ErreurApi(0, 'Impossible de joindre le serveur. Vérifiez votre connexion.');
+    throw new ErreurApi(
+      0,
+      arret?.signal.aborted
+        ? 'Le serveur met trop de temps à répondre. Réessayez dans un instant.'
+        : 'Impossible de joindre le serveur. Vérifiez votre connexion.',
+    );
+  } finally {
+    if (minuterie) clearTimeout(minuterie);
   }
   await traiter(r);
   if (r.status === 204) return undefined as T;

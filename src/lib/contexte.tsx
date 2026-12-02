@@ -30,8 +30,13 @@ const Ctx = createContext<Contexte | null>(null);
 
 export function FournisseurApp({ children }: { children: ReactNode }) {
   const client = useQueryClient();
-  const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
-  const [chargement, setChargement] = useState(Boolean(session.jeton()));
+  // Profil gardé avec la session : le site s'affiche tout de suite, la session est vérifiée en arrière-plan.
+  const [utilisateur, setUtilisateurBrut] = useState<Utilisateur | null>(() => session.profil<Utilisateur>());
+  const [chargement, setChargement] = useState(Boolean(session.jeton()) && !session.profil<Utilisateur>());
+  const setUtilisateur = useCallback((u: Utilisateur | null) => {
+    if (session.jeton()) session.definirProfil(u);
+    setUtilisateurBrut(u);
+  }, []);
   const [anneeId, setAnneeId] = useState<string | null>(session.annee());
   const [theme, setTheme] = useState<'light' | 'dark'>(
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
@@ -47,7 +52,7 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
     setUtilisateur(null);
     setInjoignable(false);
     client.clear();
-  }, [client]);
+  }, [client, setUtilisateur]);
 
   useEffect(() => {
     quandSessionExpire(() => {
@@ -56,16 +61,18 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
       setUtilisateur(null);
       client.clear();
     });
-  }, [client]);
+  }, [client, setUtilisateur]);
 
   // Reprise de la session gardée. Seul un refus du serveur (401) déconnecte : un serveur qui ne
-  // répond pas (réveil d'Azure, réseau coupé) est réessayé, et la session reste gardée.
+  // répond pas (réseau lent ou coupé) est réessayé, et la session reste gardée.
+  // Avec un profil gardé, le site est déjà affiché : la vérification se fait en arrière-plan, sans écran d'attente.
   useEffect(() => {
     if (!session.jeton()) return;
     let annule = false;
+    const enArrierePlan = Boolean(session.profil<Utilisateur>());
     async function ouvrir() {
       setInjoignable(false);
-      setChargement(true);
+      if (!enArrierePlan) setChargement(true);
       for (const attente of ATTENTES) {
         if (attente) await new Promise((r) => setTimeout(r, attente));
         if (annule || !session.jeton()) return;
@@ -78,7 +85,9 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
           if (e instanceof ErreurApi && e.statut === 401) return;
         }
       }
-      if (!annule) setInjoignable(true);
+      // Sans profil gardé, rien à montrer : l'écran « Le serveur ne répond pas ». Avec un profil, le site reste
+      // affiché et chaque page signale elle-même qu'elle ne peut pas charger ses données.
+      if (!annule && !enArrierePlan) setInjoignable(true);
     }
     ouvrir().finally(() => {
       if (!annule) setChargement(false);
@@ -86,7 +95,7 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
     return () => {
       annule = true;
     };
-  }, [essai]);
+  }, [essai, setUtilisateur]);
 
   const anneesQ = useQuery({
     queryKey: ['annees'],

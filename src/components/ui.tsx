@@ -128,6 +128,29 @@ export function Patienter({ texte }: { texte: string }) {
   );
 }
 
+/**
+ * Écran de chargement plein écran (ouverture du site, ouverture de la session) : logo animé, barre qui glisse,
+ * et, si l'attente dure, un message rassurant (affiché par le CSS seul : pas besoin que le site soit chargé).
+ */
+export function EcranChargement({ texte }: { texte: string }) {
+  return (
+    <div className="ecran-chargement" role="status" aria-live="polite">
+      <div className="sceau">
+        <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" />
+        </div>
+      </div>
+      <p className="nom">CETIC de Mezesse</p>
+      <div className="glissiere" aria-hidden="true">
+        <div />
+      </div>
+      <p className="message">{texte}</p>
+      <p className="patience">La connexion est lente, merci de patienter. Vos données arrivent.</p>
+    </div>
+  );
+}
+
 export function Erreur({ erreur }: { erreur: unknown }) {
   if (erreur instanceof Abandon) return null;
   const message = erreur instanceof ErreurApi || erreur instanceof Error ? erreur.message : 'Une erreur est survenue.';

@@ -138,10 +138,129 @@ body {
   }
 }
 
+/* Écran de chargement (ouverture du site et de la session) : en CSS seul, pour s'animer dès l'arrivée de la
+   page, avant le reste du site. Le logo « respire » au centre de deux ondes, une barre glisse dessous, et un
+   second message apparaît si l'attente dure. */
+.ecran-chargement {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+}
+.ecran-chargement .sceau {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+}
+.ecran-chargement .sceau::before,
+.ecran-chargement .sceau::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--primaire) / 0.45);
+  animation: chargement-onde 2.4s ease-out infinite;
+}
+.ecran-chargement .sceau::after {
+  animation-delay: 1.2s;
+}
+.ecran-chargement .sceau > div {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 999px;
+  background: rgb(var(--surface));
+  box-shadow: 0 10px 30px rgb(var(--primaire) / 0.18);
+  display: grid;
+  place-items: center;
+  animation: chargement-respire 2.4s ease-in-out infinite;
+}
+.ecran-chargement .sceau img {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+}
+.ecran-chargement .nom {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: rgb(var(--encre));
+}
+.ecran-chargement .glissiere {
+  width: 180px;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(var(--primaire) / 0.15);
+}
+.ecran-chargement .glissiere > div {
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: rgb(var(--primaire));
+  animation: chargement-glisse 1.3s ease-in-out infinite;
+}
+.ecran-chargement .message {
+  font-size: 0.875rem;
+  color: rgb(var(--encre-2));
+}
+.ecran-chargement .patience {
+  max-width: 320px;
+  font-size: 0.8rem;
+  color: rgb(var(--encre-3));
+  opacity: 0;
+  animation: chargement-patience 0.6s ease 8s forwards;
+}
+@keyframes chargement-onde {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@keyframes chargement-respire {
+  50% {
+    transform: scale(1.05);
+  }
+}
+@keyframes chargement-glisse {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes chargement-patience {
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .squelette,
-  .barre-navigation > div {
+  .barre-navigation > div,
+  .ecran-chargement .sceau::before,
+  .ecran-chargement .sceau::after,
+  .ecran-chargement .sceau > div,
+  .ecran-chargement .glissiere > div {
     animation: none;
+  }
+  .ecran-chargement .sceau::before,
+  .ecran-chargement .sceau::after {
+    opacity: 0;
+  }
+  .ecran-chargement .glissiere > div {
+    width: 100%;
+    opacity: 0.6;
   }
   .barre-navigation > div {
     transform: none;
