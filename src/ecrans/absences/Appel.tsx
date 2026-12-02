@@ -96,7 +96,13 @@ function FlechesDefilement({ cadre }: { cadre: RefObject<HTMLDivElement | null> 
   useEffect(() => {
     const e = cadre.current;
     if (!e) return;
-    const maj = () => setCote({ gauche: e.scrollLeft > 4, droite: e.scrollLeft + e.clientWidth < e.scrollWidth - 4 });
+    // Même état gardé si rien ne change : un objet neuf à chaque appel relançait l'affichage, donc cet effet,
+    // sans fin. La page tournait en boucle et un clic vers une autre page n'aboutissait jamais.
+    const maj = () => {
+      const gauche = e.scrollLeft > 4;
+      const droite = e.scrollLeft + e.clientWidth < e.scrollWidth - 4;
+      setCote((c) => (c.gauche === gauche && c.droite === droite ? c : { gauche, droite }));
+    };
     maj();
     e.addEventListener('scroll', maj, { passive: true });
     const o = new ResizeObserver(maj);
